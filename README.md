@@ -301,6 +301,12 @@ AGPL obligations), contact [hello@tinyphi.com](mailto:hello@tinyphi.com).
 
 ---
 
+## Related projects
+
+- [moadim](https://moadim.io/) — loop engineering: build, schedule, and run agent loops.
+
+---
+
 ## About TinyPhi
 
 [TinyPhi](https://github.com/TinyPhi) builds open-source infrastructure for
