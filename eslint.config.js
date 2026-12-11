@@ -1,7 +1,7 @@
 import js from "@eslint/js";
 import tsPlugin from "@typescript-eslint/eslint-plugin";
 import tsParser from "@typescript-eslint/parser";
-import importPlugin from "eslint-plugin-import";
+import agentRecommendedIncremental from "eslint-config-agent/recommended-incremental";
 import globals from "globals";
 
 /**
@@ -16,7 +16,42 @@ import globals from "globals";
  *   apps/* → cannot import from other apps/*
  *   All code → no direct process.env (use @platform/config)
  *   All code → no 'any' type (use unknown + type guards)
+ *
+ * The shared `eslint-config-agent` ruleset is layered in first, in its
+ * `recommended-incremental` (relaxed, warn-level) form: it reports the shared
+ * backlog without failing a lint run. Every platform-specific layer below it
+ * is applied afterwards, so the boundary, security and TypeScript rules in
+ * this file keep their error severity and still fail the build.
  */
+
+/**
+ * Test and build-tool files, which are deliberately excluded from the
+ * per-package tsconfigs (see the test layer at the bottom of this file).
+ * The shared ruleset turns on type-aware rules, so it is scoped off these
+ * files until a tsconfig covers them.
+ */
+const UNTYPED_FILES = [
+  "**/*.test.ts",
+  "**/*.spec.ts",
+  "tests/**/*.ts",
+  "**/vitest.config.ts",
+];
+
+/**
+ * A flat-config block whose only key (besides `name`) is `ignores` is a
+ * *global* ignore: it drops files from the run entirely. Such a block must be
+ * passed through untouched — adding UNTYPED_FILES to it would stop ESLint
+ * reading those files at all, instead of just skipping the shared ruleset.
+ *
+ * @param {import('eslint').Linter.FlatConfig} layer
+ * @returns {boolean}
+ */
+function isGlobalIgnores(layer) {
+  if (!layer.ignores) {
+    return false;
+  }
+  return Object.keys(layer).every((key) => key === "ignores" || key === "name");
+}
 
 /** @type {import('eslint').Linter.FlatConfig[]} */
 export default [
@@ -30,20 +65,24 @@ export default [
     ],
   },
 
+  // ─── Shared ruleset (warn-level during adoption) ──────────────────────────
+  ...agentRecommendedIncremental.map((layer) =>
+    isGlobalIgnores(layer)
+      ? layer
+      : { ...layer, ignores: [...(layer.ignores ?? []), ...UNTYPED_FILES] }
+  ),
+
   // ─── Base JS rules ────────────────────────────────────────────────────────
   js.configs.recommended,
 
   // ─── TypeScript rules ─────────────────────────────────────────────────────
   {
     files: ["**/*.ts", "**/*.tsx"],
-    plugins: {
-      "@typescript-eslint": tsPlugin,
-      import: importPlugin,
-    },
     languageOptions: {
       parser: tsParser,
       parserOptions: {
-        project: true,
+        // The shared config enables `projectService`, which supersedes
+        // `project` — setting both is a parse error.
         tsconfigRootDir: import.meta.dirname,
       },
       globals: {
@@ -99,7 +138,6 @@ export default [
   // ─── Boundary rules: modules/* ────────────────────────────────────────────
   {
     files: ["modules/**/*.ts", "modules/**/*.tsx"],
-    plugins: { import: importPlugin },
     rules: {
       // modules cannot import from other modules
       "no-restricted-imports": ["error", {
@@ -117,7 +155,6 @@ export default [
   // ─── Boundary rules: packages/* ──────────────────────────────────────────
   {
     files: ["packages/**/*.ts", "packages/**/*.tsx"],
-    plugins: { import: importPlugin },
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [
@@ -187,10 +224,19 @@ export default [
   // vitest, not tsc). Disabling type-checked rules avoids "file not in project"
   // errors while still linting test code for obvious mistakes.
   {
-    files: ["**/*.test.ts", "**/*.spec.ts", "tests/**/*.ts", "**/vitest.config.ts"],
+    files: UNTYPED_FILES,
+    // The shared ruleset is what registers `@typescript-eslint` everywhere
+    // else, and it is scoped off these files — so register the plugin here or
+    // the rules below silently do nothing.
+    plugins: { "@typescript-eslint": tsPlugin },
     languageOptions: {
+      parser: tsParser,
       parserOptions: {
+        // Opt out of type-aware linting. `projectService` has to be turned off
+        // alongside `project`, or the shared config's project service still
+        // tries to resolve these files and fails.
         project: false,
+        projectService: false,
       },
     },
     rules: {
