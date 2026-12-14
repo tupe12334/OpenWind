@@ -25,6 +25,7 @@
     "@platform/workflow-engine": "workspace:*",
     "hono": "^4.5.0",
     "ioredis": "^5.4.0",
+    "rate-limiter-flexible": "^11.7.1",
     "zod": "^3.23.0"
   },
   "devDependencies": {
