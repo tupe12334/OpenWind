@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/tupe12334/linecheck/main/schema/linecheck.schema.json
+# First match wins. The per-file ceilings freeze files that were already over 400
+# lines at adoption: lower them as the files shrink, never raise them.
+rules:
+  - pattern: "**/packages/entity-engine/src/engine.ts"
+    warn: 200
+    error: 801
+  - pattern: "**/packages/entity-engine/src/engine.test.ts"
+    warn: 200
+    error: 565
+  - pattern: "**/apps/api/tests/isolation/entity-engine.isolation.test.ts"
+    warn: 200
+    error: 465
+  - pattern: "**/packages/workflow-engine/src/engine.test.ts"
+    warn: 200
+    error: 431
+  - pattern: "**/*"
+    warn: 200
+    error: 400
+
+# Source files only: docs, data and lockfiles are not limited.
+exclude:
+  - "**/*.md"
+  - "**/*.json"
+  - "**/*.yaml"
+  - "**/*.yml"
+  - "**/LICENSE"
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/.next/**"
